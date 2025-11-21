@@ -1,43 +1,46 @@
-# Требуемая версия CMake
 cmake_minimum_required(VERSION 3.14)
-# Название проекта
-project(FigureProject CXX)
+project(Lab05_Queue CXX)
 
-# Устанавливаем стандарт C++20 (нужен для <concepts>)
+# Устанавливаем стандарт C++20 (как ты просил, хотя для std::pmr достаточно 17)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Добавляем полезные предупреждения компилятора (помогает ловить ошибки)
+if(MSVC)
+    add_compile_options(/W4)
+else()
+    add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
+
 # --- Подключаем Google Test ---
-# Используем FetchContent, чтобы скачать gtest автоматом
 include(FetchContent)
 FetchContent_Declare(
   googletest
   URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip
 )
-# Для пользователей Windows, чтобы gtest не ругался
+# Для Windows (статическая линковка рантайма)
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
 # --- Наше основное приложение ---
-# Исполняемый файл 'main' из 'main.cpp'
-add_executable(main main.cpp)
-# Говорим, где искать хэдеры (.h файлы)
+# ВАЖНО: main.cpp лежит в папке src, поэтому пишем src/main.cpp
+add_executable(main src/main.cpp)
+
+# Говорим, где искать хэдеры (папка include)
 target_include_directories(main PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-
-# --- Наше тестовое приложение ---
-# Включаем CTest (система тестирования CMake)
+# --- Тесты ---
 enable_testing()
 
-# Исполняемый файл 'run_tests' из 'tests/test_runner.cpp'
+# Создаем исполнимый файл тестов
 add_executable(run_tests tests/test_runner.cpp)
-# Тестам тоже нужны наши хэдеры
+
+# Тестам тоже нужно видеть наши хэдеры (my_queue.hpp)
 target_include_directories(run_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Линкуем (подключаем) gtest к нашему тестовому файлу
-# gtest_main сам создаст функцию main() для тестов
+# Линкуем gtest_main (он содержит свой main, нам писать его не нужно)
 target_link_libraries(run_tests PRIVATE gtest_main)
 
-# Автоматически находить тесты в 'run_tests'
+# Регистрация тестов в CTest
 include(GoogleTest)
 gtest_discover_tests(run_tests)

@@ -1,138 +1,136 @@
-#include "gtest/gtest.h"
-#include <memory>
+#include <gtest/gtest.h>
+#include <string>
+#include <vector>
+#include <algorithm> // Для std::equal
 
-// Подключаем все наши хэдеры
-#include "point.h"
-#include "rectangle.h"
-#include "rhombus.h"
-#include "trapezoid.h"
-#include "array.h"
+// Подключаем наш заголовочный файл
+#include "queue.h"
 
-// Используем double для всех тестов
-using T = double;
+// ==========================================
+// Тесты Очереди (Queue Logic)
+// ==========================================
 
-// --- Тесты для Point ---
-TEST(PointTest, ConstructorAndEquality) {
-    Point<T> p1(1.5, 2.5);
-    Point<T> p2(1.5, 2.5);
-    Point<T> p3(0, 0);
-    
-    ASSERT_EQ(p1.x, 1.5);
-    ASSERT_EQ(p1.y, 2.5);
-    ASSERT_EQ(p1, p2);
-    ASSERT_FALSE(p1 == p3);
+// Проверка пустой очереди
+TEST(QueueTest, InitiallyEmpty) {
+    Queue<int> q;
+    EXPECT_TRUE(q.empty());
+    // Проверка, что front() на пустой очереди кидает исключение
+    EXPECT_THROW(q.front(), std::out_of_range);
 }
 
-// --- Тесты для Фигур ---
-TEST(FigureTest, Rectangle) {
-    auto rect = std::make_shared<Rectangle<T>>(
-        Point<T>{0, 0}, Point<T>{4, 0}, Point<T>{4, 2}, Point<T>{0, 2}
-    );
+// Проверка FIFO (First In, First Out)
+TEST(QueueTest, PushAndPopOrder) {
+    Queue<int> q;
     
-    Point<T> center = rect->getCenter();
-    double area = static_cast<double>(*rect); // operator double()
-    
-    ASSERT_EQ(center, (Point<T>{2.0, 1.0}));
-    ASSERT_DOUBLE_EQ(area, 8.0);
+    q.push(10);
+    q.push(20);
+    q.push(30);
+
+    EXPECT_FALSE(q.empty());
+    EXPECT_EQ(q.front(), 10); // Первым зашел 10
+
+    q.pop();
+    EXPECT_EQ(q.front(), 20); // Теперь первый 20
+
+    q.pop();
+    EXPECT_EQ(q.front(), 30); // Теперь первый 30
+
+    q.pop();
+    EXPECT_TRUE(q.empty());
 }
 
-TEST(FigureTest, Rhombus) {
-    // Ромб с диагоналями 6 (по X) и 4 (по Y)
-    auto rhombus = std::make_shared<Rhombus<T>>(
-        Point<T>{3, 0}, Point<T>{6, 2}, Point<T>{3, 4}, Point<T>{0, 2}
-    );
-    
-    Point<T> center = rhombus->getCenter();
-    double area = *rhombus; // Тестируем operator double
-    
-    ASSERT_EQ(center, (Point<T>{3.0, 2.0}));
-    // Площадь = (d1 * d2) / 2 = (6 * 4) / 2 = 12
-    ASSERT_DOUBLE_EQ(area, 12.0);
+// Работа со сложными типами данных
+TEST(QueueTest, ComplexTypes) {
+    struct User {
+        int id;
+        std::string name;
+        bool operator==(const User& other) const {
+            return id == other.id && name == other.name;
+        }
+    };
+
+    Queue<User> q;
+    q.push({1, "Alice"});
+    q.push({2, "Bob"});
+
+    EXPECT_EQ(q.front().name, "Alice");
+    q.pop();
+    EXPECT_EQ(q.front().name, "Bob");
 }
 
-TEST(FigureTest, Trapezoid) {
-    auto trap = std::make_shared<Trapezoid<T>>(
-        Point<T>{0, 0}, Point<T>{5, 0}, Point<T>{3, 2}, Point<T>{1, 2}
-    );
-    
-    Point<T> center = trap->getCenter();
-    double area = *trap;
-    
-    ASSERT_EQ(center, (Point<T>{2.25, 1.0}));
-    ASSERT_DOUBLE_EQ(area, 7.0);
+// ==========================================
+// Тесты Итератора (Iterator Logic)
+// ==========================================
+
+TEST(IteratorTest, RangeBasedForLoop) {
+    Queue<int> q;
+    q.push(1);
+    q.push(2);
+    q.push(3);
+
+    std::vector<int> expected = {1, 2, 3};
+    std::vector<int> actual;
+
+    // Проверяем, что range-based for работает
+    for (int val : q) {
+        actual.push_back(val);
+    }
+
+    EXPECT_EQ(actual, expected);
 }
 
-// --- Тесты для Array ---
-TEST(ArrayTest, ConstructorAndAdd) {
-    Array<T> arr(2); // capacity = 2
-    ASSERT_EQ(arr.getSize(), 0);
-    ASSERT_EQ(arr.getCapacity(), 2);
+TEST(IteratorTest, StdAlgorithmCompatibility) {
+    Queue<int> q;
+    q.push(10);
+    q.push(20);
+    q.push(30);
+
+    // Проверяем совместимость с std::find (требует InputIterator или выше)
+    auto it = std::find(q.begin(), q.end(), 20);
     
-    auto rect = std::make_shared<Rectangle<T>>(
-        Point<T>{0, 0}, Point<T>{1, 0}, Point<T>{1, 1}, Point<T>{0, 1}
-    );
-    arr.addFigure(rect);
-    
-    ASSERT_EQ(arr.getSize(), 1);
-    ASSERT_EQ(arr[0], rect);
+    ASSERT_NE(it, q.end()); // Должны найти
+    EXPECT_EQ(*it, 20);
+
+    it = std::find(q.begin(), q.end(), 99);
+    EXPECT_EQ(it, q.end()); // Не должны найти
 }
 
-TEST(ArrayTest, Resize) {
-    Array<T> arr(1); // capacity = 1
-    ASSERT_EQ(arr.getCapacity(), 1);
-    
-    arr.addFigure(std::make_shared<Rectangle<T>>()); // size 1
-    arr.addFigure(std::make_shared<Rhombus<T>>());   // size 2, triggers resize
-    
-    ASSERT_EQ(arr.getSize(), 2);
-    ASSERT_EQ(arr.getCapacity(), 2); // (1 * 2)
-    
-    arr.addFigure(std::make_shared<Trapezoid<T>>()); // size 3, triggers resize
-    
-    ASSERT_EQ(arr.getSize(), 3);
-    ASSERT_EQ(arr.getCapacity(), 4); // (2 * 2)
+// ==========================================
+// Тесты Аллокатора (Memory Resource)
+// ==========================================
+
+// Тест проверяет, что Очередь корректно использует переданный ресурс
+TEST(AllocatorTest, CustomResourceUsage) {
+    LoggingMemoryResource mr;
+    {
+        Queue<int> q(&mr);
+        q.push(42);
+        // При выходе из скоупа очередь удалится.
+        // Если аллокатор сработает правильно, он освободит память через do_deallocate.
+        // Если бы память не освободилась, деструктор mr (ниже) вывел бы сообщение об ошибке.
+    }
+    // Здесь mr уничтожается. Если тесты проходят тихо, значит утечек нет.
 }
 
-TEST(ArrayTest, RemoveFigure) {
-    Array<T> arr(2);
-    auto rect1 = std::make_shared<Rectangle<T>>(Point<T>{0,0}, Point<T>{1,0}, Point<T>{1,1}, Point<T>{0,1});
-    auto trap = std::make_shared<Trapezoid<T>>(Point<T>{0,0}, Point<T>{2,0}, Point<T>{2,1}, Point<T>{0,1});
-    auto rect2 = std::make_shared<Rectangle<T>>(Point<T>{0,0}, Point<T>{3,0}, Point<T>{3,1}, Point<T>{0,1});
-    
-    arr.addFigure(rect1); // index 0
-    arr.addFigure(trap);  // index 1
-    arr.addFigure(rect2); // index 2
-    
-    ASSERT_EQ(arr.getSize(), 3);
-    
-    // Удаляем средний (trap)
-    arr.removeFigure(1);
-    
-    ASSERT_EQ(arr.getSize(), 2);
-    ASSERT_EQ(arr[0], rect1); // rect1 на месте
-    ASSERT_EQ(arr[1], rect2); // rect2 сместился на index 1
-}
+// СПЕЦИАЛЬНЫЙ ТЕСТ: Проверка обнаружения утечек
+// Мы специально "забываем" освободить память и проверяем, что аллокатор ругается в stderr.
+TEST(AllocatorTest, DetectsMemoryLeak) {
+    // Захватываем вывод stderr
+    testing::internal::CaptureStderr();
 
+    {
+        LoggingMemoryResource mr;
+        // Выделяем память "вручную" и не освобождаем
+        void* p = mr.allocate(100); 
+        (void)p; // подавляем warning unused variable
+        
+        // mr уничтожается здесь -> должен обнаружить утечку
+    }
 
-TEST(ArrayTest, CalculateAllArea) {
-    Array<T> arr(2);
+    std::string output = testing::internal::GetCapturedStderr();
     
-    // rect1, area = 4.0
-    arr.addFigure(std::make_shared<Rectangle<T>>(
-        Point<T>{0, 0}, Point<T>{2, 0}, Point<T>{2, 2}, Point<T>{0, 2}
-    )); 
-    // rhombus, area = 12.0
-    arr.addFigure(std::make_shared<Rhombus<T>>(
-        Point<T>{3, 0}, Point<T>{6, 2}, Point<T>{3, 4}, Point<T>{0, 2}
-    ));
-    
-    ASSERT_DOUBLE_EQ(arr.calculateAllArea(), 16.0);
-    
-    // Добавляем еще одну
-    // rect2, area = 1.0
-    arr.addFigure(std::make_shared<Rectangle<T>>(
-        Point<T>{0, 0}, Point<T>{1, 0}, Point<T>{1, 1}, Point<T>{0, 1}
-    ));
-    
-    ASSERT_DOUBLE_EQ(arr.calculateAllArea(), 17.0);
+    // Проверяем, что в выводе есть наше сообщение об ошибке
+    // (Текст сообщения должен совпадать с тем, что в my_queue.hpp)
+    EXPECT_NE(output.find("Memory leak detected"), std::string::npos) 
+        << "Allocator failed to report memory leak!";
 }
